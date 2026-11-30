@@ -538,5 +538,44 @@ class TestRecordDispatch(unittest.TestCase):
             mock_browser.assert_not_called()
 
 
+class TestHasAudioDevice(unittest.TestCase):
+    def _query(self, **kwargs):
+        return mock.patch.object(device.sd, "query_devices", **kwargs)
+
+    def setUp(self):
+        p = mock.patch.object(device, "in_browser", return_value=False)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_true_when_default_device_has_channels(self):
+        speakers = {
+            "name": "Speakers",
+            "max_input_channels": 0,
+            "max_output_channels": 2,
+        }
+        with self._query(return_value=speakers):
+            self.assertTrue(device.has_audio_device())
+            self.assertFalse(device.has_audio_device("input"))
+
+    def test_false_when_query_raises(self):
+        # Headless CI: PortAudio has no default device ("Error querying
+        # device -1").
+        error = device.sd.PortAudioError("Error querying device -1")
+        with self._query(side_effect=error):
+            self.assertFalse(device.has_audio_device())
+
+    def test_false_in_browser_without_querying(self):
+        with (
+            mock.patch.object(device, "in_browser", return_value=True),
+            self._query() as mock_query,
+        ):
+            self.assertFalse(device.has_audio_device())
+            mock_query.assert_not_called()
+
+    def test_rejects_bad_kind(self):
+        with self.assertRaises(ValueError):
+            device.has_audio_device("both")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -98,6 +98,28 @@ def list_devices(kind: Optional[str] = None) -> None:
         _print_devices(k)
 
 
+def has_audio_device(kind: str = "output") -> bool:
+    """Returns True if an audio device of this ``kind`` is available.
+
+    Use it to guard anything that needs a real sound card, like
+    :class:`~pyquist.Stream` or :func:`record`. It's False in a browser
+    (Pyodide / JupyterLite), on Google Colab, and on headless machines such
+    as CI runners, where querying the device raises instead.
+
+    Args:
+        kind: ``"input"`` or ``"output"`` (default).
+    """
+    if kind not in ("input", "output"):
+        raise ValueError(f"kind must be 'input' or 'output', got {kind!r}.")
+    if in_browser():
+        return False
+    try:
+        device = sd.query_devices(kind=kind)
+    except Exception:
+        return False
+    return device[f"max_{kind}_channels"] > 0
+
+
 def play(
     audio: Audio,
     *,
